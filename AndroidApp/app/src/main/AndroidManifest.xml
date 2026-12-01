@@ -16,6 +16,9 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
+    <!-- Background location (Android 10+): 锁屏/后台投屏时的 GPS 测速，需用户在系统中选择「始终允许」 -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+
     <!-- BLE (API 26–30 legacy + API 31+ modern) -->
     <uses-permission
         android:name="android.permission.BLUETOOTH"
