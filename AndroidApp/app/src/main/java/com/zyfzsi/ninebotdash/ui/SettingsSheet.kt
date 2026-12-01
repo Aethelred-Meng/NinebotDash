@@ -3,41 +3,24 @@ package com.zyfzsi.ninebotdash.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryAlert
-import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.CropFree
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.PhonelinkLock
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Sensors
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -76,352 +60,330 @@ fun SettingsSheet(
     onHttpPortChange: (Int) -> Unit,
     onRestartHttp: () -> Unit,
     onOpenBatteryOptimization: () -> Unit,
+    onOpenBackgroundLocationSettings: () -> Unit,
     onCheckForUpdates: () -> Unit,
     onOpenReleasesPage: () -> Unit,
     onShowWelcomeNotice: () -> Unit
 ) {
     var ipDraft by remember(state.manualTargetIp) { mutableStateOf(state.manualTargetIp) }
     var portDraft by remember(state.httpPort) { mutableStateOf(state.httpPort.toString()) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = DashColors.BgObsidian
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                "设置",
-                color = DashColors.TextPrimary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 22.sp,
-                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
-            )
+            Text("系统与投屏设置", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
 
-            // ── Feature hubs ────────────────────────────────────────────────
-            SectionHeader("功能")
-            GroupCard {
-                ListRow(
-                    title = "高德骑行导航",
-                    subtitle = if (state.amapKeyConfigured) "已配置 Key，${state.navTravelMode.displayName}" else "尚未配置高德 Key",
-                    icon = Icons.Default.Navigation,
-                    iconTint = DashColors.Cyan,
-                    onClick = onOpenNavigationSettings
-                )
-                RowDivider()
-                ListRow(
-                    title = "电量与电压",
-                    subtitle = state.resolvedBattery.summaryText,
-                    icon = Icons.Default.BatteryChargingFull,
-                    iconTint = DashColors.Green,
-                    onClick = onOpenBatterySettings
-                )
-                RowDivider()
-                ListRow(
-                    title = "九号车辆蓝牙",
-                    subtitle = if (state.hasValidBleCredentials) "已导入凭证，${state.bleState.statusText}" else "车辆 SN、离线凭证与车型",
-                    icon = Icons.Default.Bluetooth,
-                    iconTint = DashColors.Blue,
-                    onClick = onOpenBleSettings
-                )
-                RowDivider()
-                ListRow(
-                    title = "外接控制器",
-                    subtitle = if (state.externalControllerConfig.enabled) {
-                        "${state.externalControllerConfig.kind.displayName}，${state.controllerState.statusText}"
+            // Amap cycling navigation shortcut
+            DashCard {
+                Text("高德骑行导航", color = DashColors.Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    if (state.amapKeyConfigured) {
+                        "已配置 Key · ${state.navTravelMode.displayName}"
                     } else {
-                        "未启用（可与九号蓝牙同时连接）"
+                        "尚未配置高德地图 Key"
                     },
-                    icon = Icons.Default.Memory,
-                    iconTint = DashColors.Purple,
-                    onClick = onOpenControllerSettings
+                    color = DashColors.TextSecondary,
+                    fontSize = 12.sp
                 )
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(onClick = onOpenNavigationSettings, modifier = Modifier.fillMaxWidth()) {
+                    Text("打开高德 Key / 目的地与路线设置", color = DashColors.Cyan)
+                }
             }
 
-            // ── Dashboard & streaming ───────────────────────────────────────
-            SectionHeader("仪表与投屏")
-            GroupCard {
-                LabeledBlock(label = "仪表尺寸", hint = state.dashboardModel.specSummary) {
-                    ChipRow(
-                        options = listOf(
-                            NinebotDashboardModel.FIVE_INCH to "5 寸（推荐）",
-                            NinebotDashboardModel.FOUR_THREE_INCH to "4.3 寸",
-                            NinebotDashboardModel.SEVEN_INCH to "7 寸"
-                        ),
-                        selected = state.dashboardModel,
-                        onSelect = onDashboardModelChange
-                    )
+            // Battery source & voltage simulation shortcut
+            DashCard {
+                Text("电量源与电压模拟", color = DashColors.Green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(state.resolvedBattery.summaryText, color = DashColors.TextSecondary, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(onClick = onOpenBatterySettings, modifier = Modifier.fillMaxWidth()) {
+                    Text("打开小哈锂电扫描 / 无计量电压模拟配置", color = DashColors.Green)
                 }
-                RowDivider(startInset = 16.dp)
-                LabeledBlock(label = "热点模式仪表地址", hint = "默认 ${state.dashboardModel.defaultIp}，一般无需修改") {
-                    OutlinedTextField(
-                        value = ipDraft,
-                        onValueChange = {
-                            ipDraft = it
-                            onManualTargetIpChange(it)
-                        },
-                        singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp, color = DashColors.TextPrimary),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        shape = DashShapes.Small,
-                        colors = dashTextFieldColors(),
+            }
+
+            // BLE shortcut
+            DashCard {
+                Text("九号蓝牙连接", color = DashColors.Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text("优先使用车辆蓝牙数据", color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = state.preferBleTelemetry, onCheckedChange = onPreferBleChange)
+                }
+                OutlinedButton(onClick = onOpenBleSettings, modifier = Modifier.fillMaxWidth()) {
+                    Text("打开车辆 SN / 离线凭证与车型配置", color = DashColors.Cyan)
+                }
+            }
+
+            // External Motor Controller shortcut (independent from Ninebot BLE)
+            DashCard {
+                Text("外接控制器", color = DashColors.Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    if (state.externalControllerConfig.enabled) {
+                        "${state.externalControllerConfig.kind.displayName} · ${state.controllerState.statusText}"
+                    } else {
+                        "未启用（支持与九号蓝牙同时连接）"
+                    },
+                    color = DashColors.TextSecondary,
+                    fontSize = 12.sp
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(onClick = onOpenControllerSettings, modifier = Modifier.fillMaxWidth()) {
+                    Text("打开远驱等第三方控制器配置", color = DashColors.Cyan)
+                }
+            }
+
+            // Streaming & Keep-Alive
+            DashCard {
+                Text("九号仪表连接与保活", color = DashColors.Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Spacer(Modifier.height(8.dp))
+                Text("仪表尺寸", color = Color.White, fontSize = 13.sp)
+                Spacer(Modifier.height(6.dp))
+                ChipRow(
+                    options = listOf(
+                        NinebotDashboardModel.FIVE_INCH to "5 寸★",
+                        NinebotDashboardModel.FOUR_THREE_INCH to "4.3 寸",
+                        NinebotDashboardModel.SEVEN_INCH to "7 寸"
+                    ),
+                    selected = state.dashboardModel,
+                    onSelect = onDashboardModelChange
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(state.dashboardModel.specSummary, color = DashColors.TextSecondary, fontSize = 11.5.sp)
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = ipDraft,
+                    onValueChange = {
+                        ipDraft = it
+                        onManualTargetIpChange(it)
+                    },
+                    label = { Text("热点模式仪表地址（默认 ${state.dashboardModel.defaultIp}）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    when (state.dashboardModel) {
+                        NinebotDashboardModel.FOUR_THREE_INCH -> "画面帧率（4.3 寸最高自动限制为 10 FPS）"
+                        NinebotDashboardModel.SEVEN_INCH -> "画面帧率（7 寸最高自动限制为 25 FPS）"
+                        NinebotDashboardModel.FIVE_INCH -> "画面帧率（推荐 15 FPS 低延迟）"
+                    },
+                    color = Color.White,
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.height(6.dp))
+                ChipRow(
+                    options = listOf(12 to "12", 15 to "15★", 20 to "20", 25 to "25", 30 to "30"),
+                    selected = state.targetFps,
+                    onSelect = onTargetFpsChange
+                )
+                if (state.targetFps > 15) {
+                    Spacer(Modifier.height(6.dp))
+                    Surface(
+                        color = DashColors.Amber.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, DashColors.Amber.copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                RowDivider(startInset = 16.dp)
-                LabeledBlock(
-                    label = "画面帧率",
-                    hint = when (state.dashboardModel) {
-                        NinebotDashboardModel.FOUR_THREE_INCH -> "4.3 寸仪表最高自动限制为 10 FPS"
-                        NinebotDashboardModel.SEVEN_INCH -> "7 寸仪表最高自动限制为 25 FPS"
-                        NinebotDashboardModel.FIVE_INCH -> "推荐 15 FPS，延迟最低"
-                    }
-                ) {
-                    ChipRow(
-                        options = listOf(12 to "12", 15 to "15", 20 to "20", 25 to "25", 30 to "30"),
-                        selected = state.targetFps,
-                        onSelect = onTargetFpsChange
-                    )
-                    if (state.targetFps > 15) {
-                        InlineWarning("高于 15 FPS 会明显增加仪表画面与车速显示延迟，建议切回 15。")
-                    }
-                }
-                RowDivider(startInset = 16.dp)
-                SwitchRow(
-                    title = "锁屏后台保活",
-                    subtitle = "息屏装兜骑行时保持仪表画面不断连",
-                    icon = Icons.Default.PhonelinkLock,
-                    iconTint = DashColors.Cyan,
-                    checked = state.keepAliveEnabled,
-                    onCheckedChange = onKeepAliveChange
-                )
-                if (state.hasEverConnectedBle) {
-                    RowDivider()
-                    SwitchRow(
-                        title = "自动连接车辆并投屏",
-                        subtitle = if (state.hasValidBleCredentials) {
-                            "打开应用后自动连接车辆蓝牙与仪表并开始投屏（手动停止后本次不再触发）"
-                        } else {
-                            "需先在蓝牙设置中导入有效离线凭证"
-                        },
-                        icon = Icons.Default.PlayCircle,
-                        iconTint = DashColors.Green,
-                        accent = DashColors.Green,
-                        checked = state.autoConnectAndCastOnP2p,
-                        onCheckedChange = onAutoCastOnP2pChange
-                    )
-                }
-                RowDivider()
-                SwitchRow(
-                    title = "防官方投屏抢屏",
-                    subtitle = "停车时保持画面持续刷新，避免后台「九号出行」抢回画面",
-                    icon = Icons.Default.Shield,
-                    iconTint = DashColors.Amber,
-                    checked = state.antiPreemptKeepalive,
-                    onCheckedChange = onAntiPreemptChange
-                )
-                RowDivider()
-                ListRow(
-                    title = "关闭电池优化",
-                    subtitle = "前往系统设置，防止后台被杀",
-                    icon = Icons.Default.BatteryAlert,
-                    iconTint = DashColors.Red,
-                    onClick = onOpenBatteryOptimization,
-                    showChevron = false
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = DashColors.TextTertiary, modifier = Modifier.size(18.dp))
-                }
-            }
-
-            // ── Data source & gauge ─────────────────────────────────────────
-            SectionHeader("测速与表盘")
-            GroupCard {
-                SwitchRow(
-                    title = "优先使用车辆蓝牙数据",
-                    subtitle = "连上车辆蓝牙后，用车辆车速与电量替代手机测速",
-                    icon = Icons.Default.Bluetooth,
-                    iconTint = DashColors.Blue,
-                    checked = state.preferBleTelemetry,
-                    onCheckedChange = onPreferBleChange
-                )
-                RowDivider()
-                SwitchRow(
-                    title = "车速灵敏度优化",
-                    subtitle = "融合手机惯导，让起步、刹车时车速更跟手（推荐）",
-                    icon = Icons.Default.Sensors,
-                    iconTint = DashColors.Cyan,
-                    checked = state.imuFusionEnabled,
-                    onCheckedChange = onImuFusionChange
-                )
-                if (state.imuFusionEnabled) {
-                    LabeledBlock(label = "加速跟手度", hint = null, startPadding = 64.dp) {
-                        ChipRow(
-                            options = listOf(0.8 to "轻度", 1.4 to "标准", 2.0 to "激进"),
-                            selected = state.gpsLagCompensationSec,
-                            onSelect = onGpsLagChange
+                    ) {
+                        Text(
+                            "⚠ 当前高于 15 FPS，会明显增加仪表画面与车速显示延迟，建议切回 15 FPS。",
+                            color = DashColors.Amber,
+                            fontSize = 11.5.sp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                         )
                     }
                 }
-                RowDivider(startInset = 16.dp)
-                LabeledBlock(label = "速度表满刻度（km/h）", hint = null) {
-                    ChipRow(
-                        options = listOf(60.0 to "60", 80.0 to "80", 100.0 to "100", 120.0 to "120"),
-                        selected = state.maxScaleKmh,
-                        onSelect = onMaxScaleChange
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("锁屏后台保活", color = Color.White, fontSize = 13.5.sp)
+                        Text("息屏装兜骑行时保持仪表画面不断连", color = DashColors.TextSecondary, fontSize = 11.5.sp)
+                    }
+                    Switch(checked = state.keepAliveEnabled, onCheckedChange = onKeepAliveChange)
+                }
+                if (state.hasEverConnectedBle) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("自动连接车辆并投屏", color = Color.White, fontSize = 13.5.sp)
+                            Text(
+                                if (state.hasValidBleCredentials) {
+                                    "打开应用后自动连接车辆蓝牙与仪表并开启投屏（手动断开或停止后本次不再重复触发）"
+                                } else {
+                                    "需先在蓝牙设置页导入有效离线蓝牙凭证；开启后打开应用将自动连车并投屏"
+                                },
+                                color = DashColors.TextSecondary,
+                                fontSize = 11.5.sp
+                            )
+                        }
+                        Switch(checked = state.autoConnectAndCastOnP2p, onCheckedChange = onAutoCastOnP2pChange)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("防官方投屏抢屏", color = Color.White, fontSize = 13.5.sp)
+                        Text("停车时保持画面持续刷新，避免后台「九号出行」抢回画面", color = DashColors.TextSecondary, fontSize = 11.5.sp)
+                    }
+                    Switch(checked = state.antiPreemptKeepalive, onCheckedChange = onAntiPreemptChange)
+                }
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(onClick = onOpenBatteryOptimization, modifier = Modifier.fillMaxWidth()) {
+                    Text("前往系统设置关闭电池优化（防杀后台）", color = Color.White, fontSize = 12.5.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text("定位权限：始终允许", color = Color.White, fontSize = 13.sp)
+                    Text(
+                        "锁屏 / 息屏后台投屏时需要后台定位读取 GPS 车速；Android 11 及以上必须在系统权限页手动选择「始终允许」，否则锁屏后测速会中断。",
+                        color = DashColors.TextSecondary,
+                        fontSize = 11.5.sp
                     )
                 }
-                RowDivider(startInset = 16.dp)
-                SwitchRow(
-                    title = "显示遮挡区参考框",
-                    subtitle = "用于核对仪表顶部与右上角原生状态栏的避让区域",
-                    icon = Icons.Default.CropFree,
-                    iconTint = DashColors.TextSecondary,
-                    checked = state.drawKeepoutGuides,
-                    onCheckedChange = onKeepoutGuidesChange
-                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(onClick = onOpenBackgroundLocationSettings, modifier = Modifier.fillMaxWidth()) {
+                    Text("前往设置开启后台定位（始终允许）", color = Color.White, fontSize = 12.5.sp)
+                }
             }
 
-            // ── Web preview ─────────────────────────────────────────────────
-            SectionHeader("网页预览服务")
-            GroupCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+            // Gauge & IMU
+            DashCard {
+                Text("表盘与测速响应", color = DashColors.Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text("车速灵敏度优化（推荐）", color = Color.White, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = state.imuFusionEnabled, onCheckedChange = onImuFusionChange)
+                }
+                if (state.imuFusionEnabled) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("加速跟手度", color = DashColors.TextSecondary, fontSize = 12.sp)
+                    Spacer(Modifier.height(4.dp))
+                    ChipRow(
+                        options = listOf(0.8 to "轻度 0.8s", 1.4 to "标准 1.4s", 2.0 to "激进 2.0s"),
+                        selected = state.gpsLagCompensationSec,
+                        onSelect = onGpsLagChange
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("速度表满刻度 (km/h)", color = Color.White, fontSize = 13.sp)
+                Spacer(Modifier.height(6.dp))
+                ChipRow(
+                    options = listOf(60.0 to "60", 80.0 to "80", 100.0 to "100", 120.0 to "120"),
+                    selected = state.maxScaleKmh,
+                    onSelect = onMaxScaleChange
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("显示仪表遮挡区参考框", color = Color.White, fontSize = 13.5.sp)
+                        Text("用于核对顶部和右上角原生状态栏避让区域", color = DashColors.TextSecondary, fontSize = 11.5.sp)
+                    }
+                    Switch(checked = state.drawKeepoutGuides, onCheckedChange = onKeepoutGuidesChange)
+                }
+            }
+
+            // HTTP & About
+            DashCard {
+                Text("网页预览与关于", color = DashColors.Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = portDraft,
-                        onValueChange = { portDraft = it.filter { ch -> ch.isDigit() }.take(5) },
+                        onValueChange = { portDraft = it.filter { ch -> ch.isDigit() } },
                         label = { Text("服务端口") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
-                        shape = DashShapes.Small,
-                        colors = dashTextFieldColors(),
                         modifier = Modifier.weight(1f)
                     )
-                    PillButton(
-                        text = "应用并重启",
+                    Button(
                         onClick = {
                             portDraft.toIntOrNull()?.let { onHttpPortChange(it) }
                             onRestartHttp()
-                        }
-                    )
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = DashColors.Cyan, contentColor = Color.Black)
+                    ) {
+                        Text("应用重启", fontWeight = FontWeight.Bold)
+                    }
                 }
-            }
-
-            // ── About ───────────────────────────────────────────────────────
-            SectionHeader("关于")
-            GroupCard {
-                ListRow(
-                    title = "版本",
-                    icon = Icons.Default.Info,
-                    iconTint = DashColors.TextSecondary,
-                    showChevron = false
+                Spacer(Modifier.height(10.dp))
+                Text("版本：NinebotDash Android ${state.appVersionLabel}", color = DashColors.TextSecondary, fontSize = 12.5.sp)
+                Text("更新状态：${state.updateCheck.statusText}", color = if (state.updateCheck.isUpdateAvailable) DashColors.Cyan else DashColors.TextSecondary, fontSize = 12.5.sp)
+                Text("本机地址：${state.localIp}", color = DashColors.TextSecondary, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace)
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(state.appVersionLabel, color = DashColors.TextSecondary, fontSize = 13.sp)
-                }
-                RowDivider()
-                ListRow(
-                    title = "检查更新",
-                    subtitle = state.updateCheck.statusText,
-                    subtitleColor = if (state.updateCheck.isUpdateAvailable) DashColors.Cyan else DashColors.TextSecondary,
-                    icon = Icons.Default.SystemUpdate,
-                    iconTint = DashColors.Cyan,
-                    onClick = if (state.updateCheck.isChecking) null else onCheckForUpdates,
-                    showChevron = false
-                ) {
-                    if (state.updateCheck.isUpdateAvailable) {
-                        PillButton("下载", onOpenReleasesPage)
-                    } else {
-                        PillButton(
-                            if (state.updateCheck.isChecking) "检查中…" else "检查",
-                            onCheckForUpdates,
-                            filled = false,
-                            enabled = !state.updateCheck.isChecking
+                    OutlinedButton(
+                        onClick = onCheckForUpdates,
+                        enabled = !state.updateCheck.isChecking,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            if (state.updateCheck.isChecking) "正在检测…" else "检查更新",
+                            color = DashColors.Cyan,
+                            fontSize = 12.5.sp
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onOpenReleasesPage,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            if (state.updateCheck.isUpdateAvailable) "前往 GitHub 下载" else "GitHub 发布页",
+                            color = Color.White,
+                            fontSize = 12.5.sp
                         )
                     }
                 }
-                RowDivider()
-                ListRow(
-                    title = "GitHub 发布页",
-                    icon = Icons.AutoMirrored.Filled.OpenInNew,
-                    iconTint = DashColors.TextSecondary,
-                    onClick = onOpenReleasesPage
-                )
-                RowDivider()
-                ListRow(
-                    title = "免费声明与使用步骤",
-                    icon = Icons.Default.Lock,
-                    iconTint = DashColors.Amber,
-                    onClick = onShowWelcomeNotice
-                )
-                RowDivider()
-                ListRow(
-                    title = "本机地址",
-                    icon = Icons.Default.Sensors,
-                    iconTint = DashColors.TextSecondary,
-                    showChevron = false
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = onShowWelcomeNotice,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(state.localIp, color = DashColors.TextSecondary, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+                    Text("查看免费声明与使用步骤", color = Color.White, fontSize = 12.5.sp)
                 }
             }
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
-/** A titled block inside a [GroupCard] for controls that don't fit a single row. */
 @Composable
-private fun LabeledBlock(
-    label: String,
-    hint: String?,
-    startPadding: androidx.compose.ui.unit.Dp = 16.dp,
-    content: @Composable ColumnScope.() -> Unit
+internal fun <T> ChipRow(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(start = startPadding, end = 16.dp, top = 14.dp, bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(label, color = DashColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        content()
-        if (!hint.isNullOrBlank()) {
-            Text(hint, color = DashColors.TextSecondary, fontSize = 12.sp, lineHeight = 16.sp)
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.forEach { (value, label) ->
+            val isSel = value == selected
+            Surface(
+                modifier = Modifier.weight(1f),
+                onClick = { onSelect(value) },
+                color = if (isSel) DashColors.CyanMuted else Color(0x0AFFFFFF),
+                border = BorderStroke(1.dp, if (isSel) DashColors.Cyan else DashColors.CardBorder),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    label,
+                    color = if (isSel) DashColors.Cyan else Color.White,
+                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                    maxLines = 1
+                )
+            }
         }
     }
 }
-
-@Composable
-private fun InlineWarning(text: String) {
-    Surface(
-        color = DashColors.Amber.copy(alpha = 0.12f),
-        shape = DashShapes.Small,
-        border = BorderStroke(1.dp, DashColors.Amber.copy(alpha = 0.35f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(Icons.Default.Warning, null, tint = DashColors.Amber, modifier = Modifier.size(16.dp))
-            Text(text, color = DashColors.Amber, fontSize = 12.sp, lineHeight = 16.sp)
-        }
-    }
-}
-
-@Composable
-internal fun dashTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = DashColors.Cyan,
-    unfocusedBorderColor = androidx.compose.ui.graphics.Color(0x26FFFFFF),
-    focusedContainerColor = DashColors.BgObsidian,
-    unfocusedContainerColor = DashColors.BgObsidian,
-    cursorColor = DashColors.Cyan,
-    focusedLabelColor = DashColors.Cyan,
-    unfocusedLabelColor = DashColors.TextSecondary
-)
