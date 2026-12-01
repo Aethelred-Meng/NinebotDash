@@ -1,0 +1,118 @@
+name: Build Android APK (only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "发布标签（如 v1.5.2-bgfix；留空则只产出 Artifact，不创建 Release）"
+        required: false
+        default: ""
+  push:
+    branches: ["main"]
+    paths:
+      - "AndroidApp/**"
+      - "Tools/sync_themes.py"
+      - ".github/workflows/build-android-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    outputs:
+      apk_name: ${{ steps.package_apk.outputs.apk_name }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install platform 35 & build-tools 35
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Verify cross-platform theme sync
+        run: python3 Tools/sync_themes.py --check
+
+      # 有签名密钥就签 release；没有则回退 debug 签名（仅用于自测安装，签名随机、无法覆盖官方版）
+      - name: Configure release keystore (optional)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -n "${ANDROID_KEYSTORE_BASE64}" ]]; then
+            mkdir -p AndroidApp/keystore
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > AndroidApp/keystore/ninebotdash-release.jks
+            printf 'storeFile=keystore/ninebotdash-release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "${ANDROID_KEYSTORE_PASSWORD}" "${ANDROID_KEY_ALIAS}" "${ANDROID_KEY_PASSWORD}" > AndroidApp/keystore.properties
+            echo "使用配置的 release 签名"
+          else
+            echo "::warning::未配置 ANDROID_KEYSTORE_BASE64，回落 debug 签名（签名随机，无法覆盖安装官方版）"
+          fi
+
+      - name: Build release APK
+        run: |
+          cd AndroidApp
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Verify background location permission in APK
+        run: |
+          APK=AndroidApp/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" > badging.txt || true
+          if grep -q "ACCESS_BACKGROUND_LOCATION" badging.txt; then
+            echo "✅ APK 已包含 ACCESS_BACKGROUND_LOCATION"
+            grep "ACCESS_BACKGROUND_LOCATION" badging.txt
+          else
+            echo "::error::APK 缺少 ACCESS_BACKGROUND_LOCATION，请检查 AndroidManifest.xml"
+            exit 1
+          fi
+
+      - name: Package APK & SHA-256
+        id: package_apk
+        run: |
+          VERSION=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' AndroidApp/app/build.gradle.kts | head -n 1)
+          BUILD=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' AndroidApp/app/build.gradle.kts | head -n 1)
+          APK_NAME="NinebotDash-Android-${VERSION}-build${BUILD}-bgfix.apk"
+          mkdir -p dist-apk
+          cp AndroidApp/app/build/outputs/apk/release/app-release.apk "dist-apk/${APK_NAME}"
+          (cd dist-apk && sha256sum "${APK_NAME}" > "${APK_NAME}.sha256")
+          ls -lh dist-apk/
+          cat "dist-apk/${APK_NAME}.sha256"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NinebotDash-android-bgfix
+          path: |
+            dist-apk/NinebotDash-Android-*-bgfix.apk
+            dist-apk/NinebotDash-Android-*-bgfix.apk.sha256
+          retention-days: 30
+
+      - name: Publish release (optional)
+        if: inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          APK_NAME: ${{ steps.package_apk.outputs.apk_name }}
+        run: |
+          if gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" "dist-apk/${APK_NAME}" "dist-apk/${APK_NAME}.sha256" --repo "${GITHUB_REPOSITORY}" --clobber
+          else
+            gh release create "${RELEASE_TAG}" "dist-apk/${APK_NAME}" "dist-apk/${APK_NAME}.sha256" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "NinebotDash ${RELEASE_TAG}" \
+              --notes "Android APK（含后台定位权限修复）"
+          fi
