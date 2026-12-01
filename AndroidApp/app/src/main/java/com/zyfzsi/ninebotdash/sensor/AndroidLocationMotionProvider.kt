@@ -99,6 +99,23 @@ class AndroidLocationMotionProvider(private val appContext: Context) : SensorEve
         ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
 
+    /** 后台定位（「始终允许」）。API 29 以下随前台权限自动获得。 */
+    fun hasBackgroundLocationPermission(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.ACCESS_BACKGROUND_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+
+    private fun warnIfBackgroundLocationMissing() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        if (!hasLocationPermission() || hasBackgroundLocationPermission()) return
+        onLog?.invoke(
+            "定位权限为「仅使用中」：锁屏或切后台后 GPS 车速可能中断，" +
+                "请在系统权限页将位置信息改为「始终允许」"
+        )
+    }
+
     fun start() {
         if (started) {
             if (!locationListening && hasLocationPermission()) startGpsUpdates()
@@ -110,6 +127,7 @@ class AndroidLocationMotionProvider(private val appContext: Context) : SensorEve
         startImuSensors(thread)
         if (hasLocationPermission()) {
             startGpsUpdates()
+            warnIfBackgroundLocationMissing()
         } else {
             onLog?.invoke("尚未授予精确定位权限，暂无法读取 GPS 车速（可在设置或首页授权）")
         }
@@ -120,6 +138,7 @@ class AndroidLocationMotionProvider(private val appContext: Context) : SensorEve
             startGpsUpdates()
             onLog?.invoke("GPS 定位权限已就绪（原生 GNSS 多普勒 + 50Hz Smith Predictor 延迟补偿）")
         }
+        warnIfBackgroundLocationMissing()
     }
 
     fun stop() {
